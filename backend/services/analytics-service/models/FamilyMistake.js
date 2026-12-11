@@ -49,6 +49,12 @@ const mediaBindingSchema = new Schema({
 }, { _id: false, strict: 'throw' });
 
 const familyMistakeSchema = new Schema({
+  curriculumMapping: { type: new Schema({
+    version: { type: Number, required: true, min: 1 },
+    snapshot: Schema.Types.Mixed,
+    confirmedBy: { type: Schema.Types.ObjectId, required: true },
+    confirmedAt: { type: Date, required: true }
+  }, { _id: false, strict: 'throw' }), default: undefined },
   stateRevision: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
   familyId: {
     type: Schema.Types.ObjectId,

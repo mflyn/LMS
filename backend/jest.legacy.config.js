@@ -21,6 +21,7 @@ module.exports = {
     '<rootDir>/services/analytics-service/__tests__/task6Startup.test.js',
     '<rootDir>/services/analytics-service/__tests__/server.test.js',
     '<rootDir>/services/analytics-service/__tests__/familyMistakes.test.js',
+    '<rootDir>/services/analytics-service/__tests__/curriculumMapping.test.js',
     '<rootDir>/services/analytics-service/__tests__/familyMistakeMediaSaga.test.js',
     '<rootDir>/services/analytics-service/__tests__/weeklyReports.test.js'
   ],

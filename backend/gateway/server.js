@@ -16,6 +16,8 @@ const DAILY_PLAN_PATH = /^\/api\/children\/[^/]+\/daily-learning-plans\/[^/]+\/?
 const DAILY_PLAN_INPUT_ERROR = Symbol('dailyPlanInputError');
 const RECURRING_PATH = /^\/api\/recurring-task-(?:plans|plan-commands)(?=\/|$)/i;
 const RECURRING_BODY = Symbol('recurringOriginalBody');
+const COURSE_PATH = /^\/api\/mistakes\/[^/]+\/curriculum-mapping(?=\/|$)/i;
+const COURSE_BODY = Symbol('curriculumOriginalBody');
 
 const requireServiceHost = (serviceHosts, name) => {
   const value = serviceHosts && serviceHosts[name];
@@ -54,10 +56,11 @@ const createApp = ({
     enableSessions: false,
     rateLimitOptions,
     beforeJsonBody: serviceHosts.homework ? [createAi1ProxyInput(), createAi2ProxyInput(), createAi3ProxyInput()] : undefined,
-    beforeSanitize: serviceHosts.homework ? (req, res, next) => {
+    beforeSanitize: serviceHosts.homework || serviceHosts.analytics ? (req, res, next) => {
       // Preserve command identity, including unknown keys for strict downstream rejection.
       // The ordinary JSON size limit, limiter and authentication remain in force.
       if (RECURRING_PATH.test(req.path)) req[RECURRING_BODY] = req.body === undefined ? undefined : JSON.parse(JSON.stringify(req.body));
+      if (COURSE_PATH.test(req.path) && req.body !== undefined) req[COURSE_BODY] = JSON.parse(JSON.stringify(req.body));
       if (req.method === 'PUT' && DAILY_PLAN_PATH.test(req.path)) {
         try { normalizeDailyLearningPlanInput(req.body); } catch (cause) {
           // Preserve the original failure without bypassing the ordinary limiter or authentication.
@@ -105,7 +108,10 @@ const createApp = ({
   }
 
   if (serviceHosts.analytics) {
-    ['/api/analytics', '/api/mistakes', '/api/reports/weekly'].forEach((prefix) => {
+    app.use(COURSE_PATH, authenticateToken, (req, res, next) => {
+      req.body = req[COURSE_BODY]; next();
+    }, proxy(serviceHosts.analytics, { proxyReqPathResolver: req => req.originalUrl }));
+    ['/api/analytics', '/api/mistakes', '/api/reports/weekly', '/api/curriculum/nodes'].forEach((prefix) => {
       mountProtectedProxy(app, prefix, serviceHosts.analytics, authenticateToken);
     });
   }

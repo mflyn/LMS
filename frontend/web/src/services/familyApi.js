@@ -198,6 +198,15 @@ export const getMistake = (mistakeId, signal, expectedSession) => parentGet(
 );
 export const createMistake = (payload) => parentPost('/api/mistakes', payload);
 export const updateMistake = (mistakeId, payload) => parentPatch(`/api/mistakes/${mistakeId}`, payload);
+const mappingPath = id => `/api/mistakes/${encodeURIComponent(id)}/curriculum-mapping`;
+export const searchCurriculum = (q, session) => parentGet('/api/curriculum/nodes/search', { q }, undefined, session);
+export const getCurriculumCard = (id, packVersion, session) => parentGet(
+  `/api/curriculum/nodes/${encodeURIComponent(id)}`, { packVersion }, undefined, session);
+export const getCurriculumMapping = (id, session) => parentGet(mappingPath(id), undefined, undefined, session);
+export const putCurriculumMapping = async (id, body, session) => unwrap(await parentRequest(
+  config => axios.put(mappingPath(id), body, config), sessionRequestOptions(undefined, session)));
+export const resolveCurriculumCommand = (id, commandId, session) => parentPost(
+  `${mappingPath(id)}/commands/${encodeURIComponent(commandId)}/resolve`, {}, sessionRequestOptions(undefined, session));
 
 export const getWeeklyReport = (params, signal, expectedSession) => parentGet('/api/reports/weekly', params, signal, expectedSession);
 export const updateWeeklyReportFeedback = (reportId, payload, signal, expectedSession) => parentPatch(

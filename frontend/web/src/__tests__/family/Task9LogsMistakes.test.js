@@ -1,14 +1,17 @@
 import React from 'react';
+import { webcrypto } from 'crypto';
+import { TextEncoder } from 'util';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import GrowthLogsPage from '../../pages/family/GrowthLogsPage';
 import MistakesPage from '../../pages/family/MistakesPage';
-import { saveParentSession } from '../../services/familySession';
+import { clearParentSession, saveParentSession } from '../../services/familySession';
 import {
   createGrowthLog,
   createMistake,
   getMistake,
+  getCurriculumMapping, putCurriculumMapping, resolveCurriculumCommand,
   deletePrivateMedia,
   listGrowthLogs,
   listMistakes,
@@ -41,6 +44,7 @@ jest.mock('../../services/familyApi', () => ({
   createGrowthLog: jest.fn(),
   createMistake: jest.fn(),
   getMistake: jest.fn(),
+  getCurriculumMapping: jest.fn(), putCurriculumMapping: jest.fn(), resolveCurriculumCommand: jest.fn(),
   deletePrivateMedia: jest.fn(),
   getPrivateMediaAccess: jest.fn(),
   listGrowthLogs: jest.fn(),
@@ -195,6 +199,10 @@ describe('Task 9 growth logs', () => {
 });
 
 describe('Task 9 mistakes', () => {
+  beforeAll(() => {
+    Object.defineProperty(window.crypto, 'subtle', { configurable: true, value: webcrypto.subtle });
+    globalThis.TextEncoder = TextEncoder;
+  });
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear(); sessionStorage.clear();
@@ -205,6 +213,102 @@ describe('Task 9 mistakes', () => {
     listMistakes.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
   });
 
+  const courses = () => ({
+    curriculumMappingEnabled: true, canSelectCurriculum: true,
+    curriculumMapping: { version: 1, applicability: 'applicable', snapshot: {
+      displayName: '合成竖式', textbookLabel: '合成版次', printedPages: '43–44'
+    } }
+  });
+  const openCourse = async user => {
+    const row = mistake(courses());
+    listMistakes.mockResolvedValue({ items: [row], total: 1 });
+    getMistake.mockResolvedValue({ mistake: row });
+    const view = renderPage(<MistakesPage />);
+    await user.click(await screen.findByRole('button', { name: '复盘 分数计算' }));
+    await screen.findByRole('region', { name: '教材关联' });
+    return view;
+  };
+  test.each([true, false])('mapping settled (applied=%s) only refreshes its own section and preserves unsaved attachments and note', async applied => {
+    const user = userEvent.setup();
+    await openCourse(user);
+    await user.type(screen.getByLabelText('家长备注'), '仍在编辑');
+    uploadPrivateMedia.mockResolvedValueOnce({ media: { mediaId: 'new-image', mimeType: 'image/png' } })
+      .mockRejectedValueOnce(new Error('synthetic upload failure'));
+    await user.upload(screen.getByLabelText('题目附件'), ['one.png', 'two.png'].map(name => new File(['img'], name, { type: 'image/png' })));
+    putCurriculumMapping.mockImplementationOnce(async (_id, { commandId }) => {
+      if (applied) return { commandId, outcome: 'applied', appliedVersion: 2 };
+      throw { response: { status: 409, data: { error: { code: 'VERSION_CONFLICT', details: { commandId, outcome: 'notApplied' } } } } };
+    });
+    getCurriculumMapping.mockRejectedValueOnce(new Error('synthetic read failure'))
+      .mockResolvedValueOnce({ ...courses(), canSelectCurriculum: false, curriculumMapping: {
+        ...courses().curriculumMapping, version: 2, applicability: 'historical'
+      } });
+    await user.click(screen.getByRole('button', { name: '移除教材关联' }));
+    await screen.findByText('关联状态待刷新，原错题草稿未变。');
+    await user.click(screen.getByRole('button', { name: '刷新教材关联' }));
+    await screen.findByText(/原教材引用（不适用于当前学科）/);
+    expect(screen.getByLabelText('家长备注')).toHaveValue('仍在编辑');
+    expect(screen.getByText(/two.png：/)).toBeInTheDocument();
+    expect(uploadPrivateMedia).toHaveBeenCalledTimes(2); expect(deletePrivateMedia).not.toHaveBeenCalled();
+    expect(getMistake).toHaveBeenCalledTimes(1); expect(updateMistake).not.toHaveBeenCalled();
+    updateMistake.mockResolvedValueOnce({ mistake: mistake({ subject: 'english' }) });
+    await user.click(screen.getByRole('button', { name: '保存复盘' }));
+    expect(updateMistake.mock.calls[0][1]).toMatchObject({ parentNote: '仍在编辑', questionMediaIds: ['new-image'] });
+    expect(updateMistake.mock.calls[0][1]).not.toHaveProperty('subject');
+  });
+  test('late mapping read cannot unlock an unknown ordinary PATCH', async () => {
+    const user = userEvent.setup(), pending = deferred();
+    await openCourse(user);
+    getCurriculumMapping.mockReturnValueOnce(pending.promise);
+    await user.click(screen.getByRole('button', { name: '刷新教材关联' }));
+    updateMistake.mockRejectedValueOnce(new Error('synthetic dropped response'));
+    await user.click(screen.getByRole('button', { name: '保存复盘' }));
+    await screen.findByText(/保存结果尚未确认/);
+    await act(async () => pending.resolve(courses()));
+    expect(screen.getByRole('button', { name: '保存复盘' })).toBeDisabled();
+    expect(updateMistake).toHaveBeenCalledTimes(1);
+  });
+  test('permission loss clears the private editor even when a prior ordinary save later succeeds', async () => {
+    const user = userEvent.setup(), pending = deferred(), write = deferred();
+    await openCourse(user);
+    getCurriculumMapping.mockImplementationOnce(() => pending.promise.then(() => {
+      throw { response: { status: 404 } };
+    }));
+    await user.click(screen.getByRole('button', { name: '刷新教材关联' }));
+    updateMistake.mockReturnValueOnce(write.promise);
+    await user.click(screen.getByRole('button', { name: '保存复盘' }));
+    await act(async () => pending.resolve());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => write.resolve({ mistake: mistake() }));
+    expect(screen.queryByText('复盘已保存。')).toBeNull();
+    expect(screen.queryByText(/合成竖式/)).toBeNull();
+    expect(screen.queryByRole('button', { name: '查看已保存错题' })).toBeNull();
+  });
+  test('wrong receipt retains the original marker; lost resolve is repeated without resending PUT', async () => {
+    const user = userEvent.setup(), view = await openCourse(user);
+    putCurriculumMapping.mockResolvedValueOnce({ commandId: 'wrong', outcome: 'applied', appliedVersion: 2 });
+    await user.click(screen.getByRole('button', { name: '移除教材关联' }));
+    await screen.findByText(/关联结果尚未确认/);
+    const commandId = putCurriculumMapping.mock.calls[0][1].commandId;
+    const key = Object.keys(localStorage).find(k => k.startsWith('family-growth.curriculum.v1:'));
+    expect(key).toContain(commandId); expect(localStorage.getItem(key)).toMatch(/^[a-f0-9]{64}$/);
+    view.unmount(); clearParentSession();
+    saveParentSession({ token: 'synthetic-co-parent', user: { id: '000000000000000000000005', role: 'parent' } });
+    const other = await openCourse(user);
+    expect(screen.queryByRole('button', { name: /核对原操作/ })).toBeNull();
+    other.unmount(); clearParentSession();
+    saveParentSession({ token: 'synthetic-return', user: { id: '000000000000000000000004', role: 'parent' } });
+    await openCourse(user);
+    expect(screen.queryByText('按原操作重试')).toBeNull();
+    resolveCurriculumCommand.mockRejectedValueOnce(new Error('lost resolve')).mockResolvedValueOnce({ commandId, outcome: 'notApplied' });
+    getCurriculumMapping.mockResolvedValueOnce(courses());
+    const button = await screen.findByRole('button', { name: /核对原操作/ });
+    await user.click(button); expect(localStorage.getItem(key)).not.toBeNull();
+    await user.click(button); await screen.findByText('原关联操作未生效。');
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(resolveCurriculumCommand.mock.calls.map(c => c[1])).toEqual([commandId, commandId]);
+    expect(putCurriculumMapping).toHaveBeenCalledTimes(1);
+  });
   test('creates an academic-only mistake for the selected child', async () => {
     const user = userEvent.setup();
     createMistake.mockResolvedValue({ mistake: mistake() });
@@ -249,6 +353,7 @@ describe('Task 9 mistakes', () => {
     expect(await screen.findByLabelText('提醒复习日期')).toHaveValue('');
     expect(getMistake).toHaveBeenCalledTimes(2);
     expect(updateMistake).toHaveBeenCalledTimes(1);
+    expect(updateMistake.mock.calls[0][1]).not.toHaveProperty('subject');
     expect(updateMistake).toHaveBeenCalledWith('mistake-1', expect.objectContaining({
       reviewReminderDate: '', reviewed: false, mastered: false
     }));

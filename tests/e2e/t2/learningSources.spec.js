@@ -4,8 +4,11 @@ const { openParentTasks } = require('./parentNavigation');
 const { openChildTask } = require('./businessNavigation');
 const { expectData } = require('../../../backend/tests/t2/syntheticSeed');
 let runtime, fixture, parent;
-test.beforeEach(async () => {
-  runtime = await createT2WebRuntime(); fixture = runtime.fixture; parent = await runtime.login('parent');
+const courseLoop = 'real pages connect source work, manual mistake image, correction review and child source revisit';
+test.beforeEach(async ({}, info) => {
+  runtime = await createT2WebRuntime({ beforeStart: () => {
+    if (info.title === courseLoop) process.env.CURRICULUM_CARDS_ENABLED = 'true';
+  } }); fixture = runtime.fixture; parent = await runtime.login('parent');
 });
 test.afterEach(async () => { await runtime?.stop(); });
 async function login(page, name) {
@@ -105,7 +108,7 @@ test('child lost create keeps its lock across close, failed list read, reload an
   expect((await parent.get(`/api/media/${saved[0].questionMediaIds[0]}/access`)).status).toBe(200);
 });
 
-test('real pages connect source work, manual mistake image, correction review and child source revisit', async ({ page, browser }, info) => {
+test(courseLoop, async ({ page, browser }, info) => {
   const childContext = await browser.newContext({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true });
   const childPage = await childContext.newPage(), errors = [];
   for (const target of [page, childPage]) target.on('pageerror', error => errors.push(error.message));
@@ -140,6 +143,24 @@ test('real pages connect source work, manual mistake image, correction review an
     expect(mistake.questionMediaIds).toHaveLength(1);
     await page.getByRole('button', { name: '复盘 Synthetic source arithmetic', exact: true }).click();
     await expect(page.getByRole('link', { name: /查看来源任务/ })).toHaveAttribute('href', `/app/tasks?taskId=${fixture.tasks.child.taskId}`);
+    await page.getByRole('button', { name: '查找教材知识点' }).click();
+    await page.getByRole('button', { name: '多位数乘两位数的竖式计算' }).click();
+    await page.getByRole('button', { name: '确认关联这张卡' }).click();
+    await expect(page.getByText(/当前教材引用：.*印刷页 43–44/)).toBeVisible();
+    const remindersOn = async date => expectData(await parent.get(
+      `/api/notifications/family?childId=${fixture.actors.child.childId}&date=${date}`
+    )).items.filter(row => row.sourceId === mistake.mistakeId);
+    expect(await remindersOn('2026-10-26')).toHaveLength(0);
+    expect(await remindersOn('2026-10-27')).toHaveLength(1);
+    await page.getByRole('dialog', { name: '错题复盘' }).getByRole('button', { name: '关闭', exact: true }).click();
+    // Use the reminder service's real LocalDate input; no response or business data is mocked.
+    await page.route('**/api/notifications/family?*', route => {
+      const url = new URL(route.request().url()); url.searchParams.set('date', '2026-10-27');
+      return route.continue({ url: url.href });
+    });
+    await page.getByRole('navigation', { name: '家长导航' }).getByRole('link', { name: '提醒', exact: true }).click();
+    await page.getByRole('link', { name: '复习此错题', exact: true }).click();
+    await expect(page.getByText(/当前教材引用：.*印刷页 43–44/)).toBeVisible();
     await page.getByRole('button', { name: '创建订正任务', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/tasks/);
     const taskDialog = page.getByRole('dialog', { name: '新建任务', exact: true });
@@ -164,6 +185,7 @@ test('real pages connect source work, manual mistake image, correction review an
     await expect(page.getByText('星星已到账', { exact: true })).toBeVisible();
     await childPage.reload();
     await expect(childPage.getByText('Synthetic correction feedback', { exact: true })).toBeVisible();
+    expect(expectData(await parent.get(`/api/mistakes/${mistake.mistakeId}/curriculum-mapping`)).curriculumMapping.version).toBe(1);
     await expect(childPage.getByRole('button', { name: '提交完成情况', exact: true })).toHaveCount(0);
     await childPage.getByRole('link', { name: /查看来源错题/ }).click();
     await expect(childPage).toHaveURL(/\/child\/mistakes/);

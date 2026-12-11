@@ -10,6 +10,7 @@ const behaviorRouter = require('./routes/behavior');
 const integrationRouter = require('./routes/integration');
 const performanceRouter = require('./routes/performance');
 const { createFamilyMistakesRouter } = require('./routes/familyMistakes');
+const { createCurriculumRouters } = require('./routes/curriculum');
 const { createWeeklyReportsRouter } = require('./routes/weeklyReports');
 const FamilyMistake = require('./models/FamilyMistake');
 const { createLearningSourceReader, createLearningSourceRouter } = require('../../common/services/learningSource');
@@ -25,7 +26,8 @@ const createApp = ({
     taskUrl: env.HOMEWORK_SERVICE_URL,
     serviceToken: env.INTERNAL_SERVICE_TOKEN
   }),
-  familyMistakesRouter = createFamilyMistakesRouter({ familyMistakeMediaService, learningSourceReader }),
+  curriculum = createCurriculumRouters({ env }),
+  familyMistakesRouter = createFamilyMistakesRouter({ familyMistakeMediaService, learningSourceReader, curriculumView: curriculum.view }),
   weeklyReportsRouter = createWeeklyReportsRouter()
 } = {}) => {
   const app = express();
@@ -41,6 +43,8 @@ const createApp = ({
   }));
   app.use(requestTracker);
   app.use(requestTimeout());
+  app.use('/api/curriculum/nodes', curriculum.catalog);
+  app.use('/api/mistakes/:mistakeId/curriculum-mapping', curriculum.mapping);
   if (familyMistakesRouter) app.use('/api/mistakes', familyMistakesRouter);
   if (weeklyReportsRouter) app.use('/api/reports/weekly', weeklyReportsRouter);
   app.use('/api/analytics/progress', progressRouter);
