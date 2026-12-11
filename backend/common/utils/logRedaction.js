@@ -24,7 +24,7 @@ const redactUrlForLogs = (value) => {
   try {
     const parsed = new URL(value, 'http://local.invalid');
 
-    if (SIGNED_MEDIA_CONTENT_PATH.test(parsed.pathname)) {
+    if (SIGNED_MEDIA_CONTENT_PATH.test(parsed.pathname) || /^\/api\/curriculum\/nodes\/search\/?$/i.test(parsed.pathname)) {
       return parsed.pathname;
     }
 

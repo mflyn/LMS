@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import TutorSourceLink from '../../components/family/TutorSourceLink';
 import FamilyDataState from '../../components/family/FamilyDataState';
 import FamilyDialog from '../../components/family/FamilyDialog';
+import CurriculumMappingPanel from '../../components/family/CurriculumMappingPanel';
 import PrivateMediaCollectionField from '../../components/family/PrivateMediaCollectionField';
 import LearningSourceLink from '../../components/family/LearningSourceLink';
 import { useFamily } from '../../contexts/FamilyContext';
@@ -144,7 +145,7 @@ const ScopedMistakesPage = ({ session }) => {
     setError('');
     setMessage(''); setSavedId(null);
     const payload = {
-      subject: form.subject,
+      ...(editor.mode === 'create' ? { subject: form.subject } : {}),
       knowledgePointName: form.knowledgePointName,
       reason: form.reason,
       correctAnswer: form.correctAnswer,
@@ -287,6 +288,10 @@ const ScopedMistakesPage = ({ session }) => {
             <button type="submit" className="family-button primary" disabled={busy || mediaUploadCount > 0 || resource.state === 'loading'}>{editor.mode === 'create' ? '保存错题' : '保存复盘'}</button>
             </fieldset>
           </form>
+          {editor.mode === 'edit' && editor.item.curriculumMapping && <CurriculumMappingPanel
+            key={editor.item.mistakeId} item={editor.item} session={session}
+            scopeCurrent={() => mutationGuard.isCurrentScope(mediaScope) && !denied.current}
+            onDenied={() => { clearPrivate(); setError('当前身份无法读取此记录。'); }} />}
         </FamilyDialog>
       )}
     </section>

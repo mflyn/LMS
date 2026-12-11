@@ -139,6 +139,7 @@ const createFamilyMistakesRouter = ({
   MistakeModel = FamilyMistake,
   StateEventModel = FamilyMistakeStateEvent,
   familyMistakeMediaService = null,
+  curriculumView,
   learningSourceReader = createLearningSourceReader({
     MistakeModel,
     taskUrl: process.env.HOMEWORK_SERVICE_URL,
@@ -290,6 +291,7 @@ const createFamilyMistakesRouter = ({
   });
 
   router.get('/:mistakeId', authenticateGateway, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
       if (!isObjectId(req.params.mistakeId)) {
         return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid mistakeId');
@@ -305,7 +307,8 @@ const createFamilyMistakesRouter = ({
         ? await familyMistakeMediaService.resume(mistake._id.toString())
         : mistake;
       const source = viewSource.sourceTaskId ? await learningSourceReader.describe(viewSource) : {};
-      return res.json({ success: true, data: { mistake: { ...mistakeView(viewSource), ...source } } });
+      const course = req.user.role === 'parent' && curriculumView ? curriculumView(viewSource) : {};
+      return res.json({ success: true, data: { mistake: { ...mistakeView(viewSource), ...source, ...course } } });
     } catch (error) {
       if (sendServiceError(res, error)) return undefined;
       return sendError(res, 500, 'INTERNAL_ERROR', 'Internal server error');

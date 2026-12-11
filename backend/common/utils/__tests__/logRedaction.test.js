@@ -7,6 +7,10 @@ const loadModule = () => {
 };
 
 describe('log URL redaction', () => {
+  test('omits the full curriculum search query from logs', () => {
+    expect(loadModule().redactUrlForLogs('/api/curriculum/nodes/search?q=synthetic&other=text'))
+      .toBe('/api/curriculum/nodes/search');
+  });
   test('TC-T6-MEDIA-015 removes the complete query from signed content URLs', () => {
     const { redactUrlForLogs } = loadModule();
     const value = `/api/media/${MEDIA_ID}/content?expires=1&nonce=secret-nonce&signature=secret-signature`;

@@ -65,6 +65,7 @@ const authenticateJWT = (req, res, next) => {
  * 验证请求头中的x-user-id和x-user-role
  * 适用于通过API网关转发的请求
  */
+const { redactUrlForLogs } = require('../utils/logRedaction');
 const authenticateGateway = async (req, res, next) => {
   try {
     const identity = verifyIdentityEnvelope({
@@ -101,14 +102,14 @@ const authenticateGateway = async (req, res, next) => {
       userId: req.user.id,
       role: req.user.role,
       ip: req.ip,
-      url: req.originalUrl
+      url: redactUrlForLogs(req.originalUrl)
     });
     return next();
   } catch (error) {
     logger.warn('网关身份信封验证失败', {
       code: error.code || 'INVALID_IDENTITY_ENVELOPE',
       ip: req.ip,
-      url: req.originalUrl
+      url: redactUrlForLogs(req.originalUrl)
     });
     const authError = new UnauthorizedError('Invalid gateway identity envelope');
     authError.code = error.code || 'INVALID_IDENTITY_ENVELOPE';

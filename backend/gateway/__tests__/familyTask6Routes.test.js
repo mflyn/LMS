@@ -26,6 +26,7 @@ describe('Task 6 gateway routes', () => {
     const expectations = [
       ['/api/media', 'http://resource-service:3005'],
       ['/api/mistakes', 'http://analytics-service:3006'],
+      ['/api/curriculum/nodes', 'http://analytics-service:3006'],
       ['/api/reports/weekly', 'http://analytics-service:3006']
     ];
 

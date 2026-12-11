@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lms.family.local/schemas/curriculum-card-snapshot-v2.json",
+  "title": "Local textbook card snapshot v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "cardId", "packVersion", "displayName", "textbookLabel", "printedPages", "source", "contentHash"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "cardId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,96}$" },
+    "packVersion": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,96}$" },
+    "displayName": { "type": "string", "minLength": 1 },
+    "textbookLabel": { "type": "string", "minLength": 1 },
+    "printedPages": { "type": "string", "minLength": 1 },
+    "contentHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset", "datasetVersion", "attribution", "license", "adaptation", "nodeId"],
+      "properties": {
+        "dataset": { "const": "cn-math-taxonomy" },
+        "datasetVersion": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "attribution": { "type": "string", "minLength": 1 },
+        "license": { "const": "CC BY-NC 4.0" },
+        "adaptation": { "type": "string", "minLength": 1 },
+        "nodeId": { "type": "string", "pattern": "^cnm_p[0-9]+$" }
+      }
+    }
+  }
+}
