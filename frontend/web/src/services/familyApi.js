@@ -185,6 +185,16 @@ export const updateGrowthLog = (logId, payload, signal, expectedSession) => pare
   `/api/growth-logs/${encodeURIComponent(logId)}`, payload, sessionRequestOptions(signal, expectedSession)
 );
 
+const measurementsPath = '/api/growth-logs/measurements';
+export const listMeasurements = (params, signal, session) => parentGet(measurementsPath, params, signal, session);
+export const createMeasurement = (payload, session) => parentPost(measurementsPath, payload, { session });
+export const updateMeasurement = (revision, payload, session) => parentPatch(
+  `${measurementsPath}/${encodeURIComponent(revision)}`, payload, { session }
+);
+export const deleteMeasurement = (childId, revision, session) => parentDelete(
+  `${measurementsPath}/${encodeURIComponent(revision)}${queryString({ childId })}`, { session }
+);
+
 export const listKnowledgePoints = (params, signal) => parentGet('/api/knowledge-points', params, signal);
 export const createKnowledgePoint = (payload) => parentPost('/api/knowledge-points', payload);
 export const updateKnowledgePoint = (knowledgePointId, payload) => parentPatch(

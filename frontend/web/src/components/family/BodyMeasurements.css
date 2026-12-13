@@ -1,0 +1,36 @@
+.measure-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.measure-heading h2 { margin: 0; }
+.measure-heading button, .measure-history button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--family-primary);
+  font-size: 18px;
+  cursor: pointer;
+}
+.measure-heading button:hover, .measure-history button:hover { background: var(--family-canvas); }
+.measure-history button:disabled { opacity: .45; cursor: default; }
+.measure-history td button:last-child { color: var(--family-danger); }
+.family-form-grid.measure-fields { grid-template-columns: 1.2fr 1fr 1fr; }
+.measure-fields label, .measure-fields input { min-width: 0; width: 100%; }
+.measure-history { margin-top: 24px; border-top: 1px solid var(--family-border); }
+.measure-history h3 { margin: 16px 0 8px; }
+.measure-history table { width: 100%; text-align: center; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.measure-history th, .measure-history td { padding: 5px 0; font-weight: normal; border-bottom: 1px solid var(--family-border); }
+.measure-history thead th { color: var(--family-muted); font-size: 14px; }
+.measure-history th:first-child { text-align: left; }
+.measure-history tr > :last-child { width: 88px; }
+.measure-history .family-inline-actions { margin-top: 8px; align-items: center; justify-content: center; }
+@media (max-width: 600px) {
+  .family-form-grid.measure-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .measure-fields label:first-child { grid-column: 1 / -1; }
+  .measure-history table, .measure-history thead th { font-size: 13px; }
+}

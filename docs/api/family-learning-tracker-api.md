@@ -830,6 +830,25 @@ message 暴露 token 曾经存在、由谁创建或由谁接受。
 
 成功返回完整 `data.log`。不存在返回 `404 RESOURCE_NOT_FOUND`，其他家庭或兄弟姐妹访问返回 `403 CHILD_ACCESS_DENIED`。
 
+### 4.4 身高体重
+
+路径前缀 `/api/growth-logs/measurements`。仅允许当前孩子所属家庭的家长和共管家长访问，逐次核权。
+四种操作均以请求家长当前的账号状态为准，原登录会话不能绕过。仅允许 `active` 或历史数据中确实没有
+`status` 字段的家长；`inactive`、`suspended`、显式空值及其他异常状态均返回 403 `CHILD_ACCESS_DENIED`，不返回测量数据、不执行写入。
+响应不缓存，`data` 包含 `familyId`、`childId`。测量记录独立于成长日志，无 `dimension`，不进入周报。
+
+| 请求（相对前缀） | 输入 | 成功结果 |
+| --- | --- | --- |
+| GET | 查询 `childId`、可选 `page` 和 `pageSize` | 家庭当地日期 `today`、日期倒序的 `items`、`total`、`page` 和 `pageSize` |
+| POST | `childId`、`date`、`heightCm` 和/或 `weightKg` | 201，返回 `item` |
+| PATCH `/:revision` | `childId`、原 `date` 和两项测量值，显式 `null` 清除该项 | 200，返回带新版本的 `item` |
+| DELETE `/:revision` | 查询 `childId` | 200，返回 `deletedRevision` |
+
+每项记录只含日期、两项数值和不透明版本 `revision`。日期为不晚于家庭当天的有效 `YYYY-MM-DD`。
+至少一项为正数，单位分别为厘米、千克，最多三位整数和两位小数；未填项返回 `null`。
+同一孩子同日重复创建返回 409 `MEASUREMENT_EXISTS`，更正或删除版本不符返回 409 `MEASUREMENT_CHANGED`。
+冲突或结果不明时重新读取核对，不自动覆盖或重发。
+
 ## 5. Knowledge and Ability Points
 
 ### 5.1 创建知识点或能力点

@@ -7,6 +7,7 @@ const { logFamilyOperation } = require('../../../common/utils/familyAudit');
 const { resolveChildAccess } = require('../services/growthAccess');
 
 const router = express.Router();
+router.use('/measurements', require('./bodyMeasurements'));
 const DIMENSIONS = ['moral', 'academic', 'physical', 'artistic', 'labor'];
 const CHILD_FIELDS = [
   'content', 'durationMinutes', 'amount', 'unit', 'completedTaskIds',

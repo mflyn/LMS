@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import FamilyDataState from '../../components/family/FamilyDataState';
 import FamilyDialog from '../../components/family/FamilyDialog';
+import BodyMeasurements from '../../components/family/BodyMeasurements';
 import { useFamily } from '../../contexts/FamilyContext';
 import { useChildMutationGuard, useChildResource } from '../../hooks/useChildResource';
 import { createGrowthLog, listGrowthLogs, updateGrowthLog } from '../../services/familyApi';
@@ -27,6 +28,7 @@ const GrowthLogsEditor = ({ session }) => {
   const scope = { role: 'parent', actorId: session.actorId, familyId: family?.familyId, childId: selectedChildId };
   const alive = useRef(true), writing = useRef(false), refused = useRef(false);
   const [denied, setDenied] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
   const [filters, setFilters] = useState({ from: '', to: '', dimension: '' });
   const load = useCallback(
     async ({ childId, signal }) => {
@@ -145,8 +147,12 @@ const GrowthLogsEditor = ({ session }) => {
     <section className="family-page family-page-wide" aria-labelledby="growth-logs-title">
       <div className="family-page-heading">
         <div><p className="family-eyebrow">{selectedChild.name}的每日成长</p><h1 id="growth-logs-title">记录</h1></div>
-        <button type="button" className="family-button primary" disabled={locked || resource.state === 'loading'} onClick={() => openEditor(null)}>记录成长</button>
+        <div className="family-inline-actions">
+          <button type="button" className="family-button secondary" onClick={() => setMeasuring(true)}>身高体重</button>
+          <button type="button" className="family-button primary" disabled={locked || resource.state === 'loading'} onClick={() => openEditor(null)}>记录成长</button>
+        </div>
       </div>
+      {measuring && <BodyMeasurements session={session} onClose={() => setMeasuring(false)} />}
       <div className="family-filter-bar" aria-label="成长记录筛选">
         <label>开始日期<input type="date" value={filters.from} onChange={(event) => setFilters((value) => ({ ...value, from: event.target.value }))} /></label>
         <label>结束日期<input type="date" value={filters.to} onChange={(event) => setFilters((value) => ({ ...value, to: event.target.value }))} /></label>
